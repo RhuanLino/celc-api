@@ -12,4 +12,14 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long> {
     boolean existsByCodigoBarrasAndIdNot(Long codigoBarras, Long id);
 
     boolean existsByIsbnAndIdNot(Long isbn, Long id);
+
+    boolean existsByCategoriaId(Long categoriaId);
+
+    boolean existsByMarcaId(Long marcaId);
+
+    boolean existsByGeneroId(Long generoId);
+
+    boolean existsByEspiritoId(Long espiritoId);
+
+    boolean existsByAutorId(Long autorId);
 }
