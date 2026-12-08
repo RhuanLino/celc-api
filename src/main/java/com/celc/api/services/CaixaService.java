@@ -21,6 +21,7 @@ import com.celc.api.dtos.Caixa.MovimentoCaixaResponseDTO;
 import com.celc.api.dtos.Caixa.ResumoCaixaDTO;
 import com.celc.api.models.Caixa;
 import com.celc.api.models.CaixaMovimento;
+import com.celc.api.models.DebitoPagamento;
 import com.celc.api.models.Usuario;
 import com.celc.api.models.Venda;
 import com.celc.api.models.VendaPagamento;
@@ -30,6 +31,7 @@ import com.celc.api.models.types.StatusVenda;
 import com.celc.api.models.types.TipoMovimentoCaixa;
 import com.celc.api.repositories.CaixaMovimentoRepository;
 import com.celc.api.repositories.CaixaRepository;
+import com.celc.api.repositories.DebitoPagamentoRepository;
 import com.celc.api.repositories.VendaRepository;
 
 @Service
@@ -43,6 +45,9 @@ public class CaixaService {
 
     @Autowired
     private VendaRepository vendaRepository;
+
+    @Autowired
+    private DebitoPagamentoRepository debitoPagamentoRepository;
 
     @Autowired
     private UsuarioLogadoService usuarioLogadoService;
@@ -179,12 +184,24 @@ public class CaixaService {
             }
         }
 
+        List<DebitoPagamento> recebimentos = caixa.getId() == null ? List.of() : debitoPagamentoRepository.findByCaixaIdOrderByCriadoEmAsc(caixa.getId());
+        Map<FormaPagamento, BigDecimal> recebidoPorForma = new EnumMap<>(FormaPagamento.class);
+        for (FormaPagamento forma : FormaPagamento.values()) {
+            recebidoPorForma.put(forma, BigDecimal.ZERO);
+        }
+        BigDecimal totalRecebido = BigDecimal.ZERO;
+        for (DebitoPagamento recebimento : recebimentos) {
+            recebidoPorForma.merge(recebimento.getFormaPagamento(), recebimento.getValor(), BigDecimal::add);
+            totalRecebido = totalRecebido.add(recebimento.getValor());
+        }
+
         BigDecimal suprimentos = somarMovimentos(movimentos, TipoMovimentoCaixa.SUPRIMENTO);
         BigDecimal sangrias = somarMovimentos(movimentos, TipoMovimentoCaixa.SANGRIA);
 
         BigDecimal dinheiroEsperado = caixa.getValorAbertura()
                 .add(porForma.get(FormaPagamento.DINHEIRO))
                 .subtract(troco)
+                .add(recebidoPorForma.get(FormaPagamento.DINHEIRO))
                 .add(suprimentos)
                 .subtract(sangrias);
 
@@ -194,10 +211,13 @@ public class CaixaService {
                 totalVendido,
                 porForma,
                 troco,
+                totalRecebido,
+                recebidoPorForma,
                 suprimentos,
                 sangrias,
                 dinheiroEsperado,
-                movimentos.stream().map(this::toMovimentoDTO).toList());
+                movimentos.stream().map(this::toMovimentoDTO).toList(),
+                recebimentos.stream().map(DebitoService::toPagamentoDTO).toList());
     }
 
     private BigDecimal somarMovimentos(List<CaixaMovimento> movimentos, TipoMovimentoCaixa tipo) {
