@@ -30,6 +30,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/auth/**").permitAll()
+                // Formulários públicos do site.
+                .requestMatchers(HttpMethod.POST, "/contatos", "/pedidos-prece").permitAll()
                 // Erros (ResponseStatusException) são encaminhados para /error; sem isso viram 401.
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated()
